@@ -48,3 +48,82 @@ Manifests live in
 [whitehouse-rke2](https://github.com/RobertDWhite/whitehouse-rke2) under
 `apps/ai/gsc-mcp` (endpoint `https://gsc-mcp.internal.white.fm/mcp`, tailnet
 only).
+
+## Connecting clients
+
+The server speaks **MCP streamable HTTP** at `/mcp` and expects
+`Authorization: Bearer <MCP_TOKEN>`. Anything below works from any machine
+that can reach the endpoint (for the house deploy: tailnet/LAN only).
+
+### Claude Code
+
+```sh
+claude mcp add --transport http gsc https://gsc-mcp.internal.white.fm/mcp \
+  --header "Authorization: Bearer <MCP_TOKEN>"
+```
+
+Or directly in `~/.claude.json`:
+
+```json
+"mcpServers": {
+  "gsc": {
+    "type": "http",
+    "url": "https://gsc-mcp.internal.white.fm/mcp",
+    "headers": { "Authorization": "Bearer <MCP_TOKEN>" }
+  }
+}
+```
+
+### Claude Desktop
+
+The custom-connector UI expects OAuth; this server uses a static bearer, so
+bridge it with [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) in
+`claude_desktop_config.json` (needs Node):
+
+```json
+"mcpServers": {
+  "gsc": {
+    "command": "npx",
+    "args": ["-y", "mcp-remote", "https://gsc-mcp.internal.white.fm/mcp",
+             "--transport", "http-only",
+             "--header", "Authorization: Bearer <MCP_TOKEN>"]
+  }
+}
+```
+
+### Codex (ChatGPT app / Codex CLI)
+
+Codex configures MCP servers as stdio commands — use the same bridge in
+`~/.codex/config.toml`:
+
+```toml
+[mcp_servers.gsc]
+command = "npx"
+args = ["-y", "mcp-remote", "https://gsc-mcp.internal.white.fm/mcp",
+        "--transport", "http-only",
+        "--header", "Authorization: Bearer <MCP_TOKEN>"]
+startup_timeout_sec = 60
+```
+
+Restart the app after editing.
+
+### Hermes (or any YAML-config MCP client)
+
+```yaml
+mcp_servers:
+  gsc:
+    url: https://gsc-mcp.internal.white.fm/mcp
+    headers:
+      Authorization: Bearer ${GSC_MCP_TOKEN}
+```
+
+### Sanity check without a client
+
+```sh
+curl -s https://gsc-mcp.internal.white.fm/healthz   # -> ok (no auth)
+curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+  https://gsc-mcp.internal.white.fm/mcp             # -> 401 (auth gate works)
+```
+
+Note: `claude.ai` web connectors cannot reach a tailnet-only endpoint; expose
+an external route first if you need it there.
