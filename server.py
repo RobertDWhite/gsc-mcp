@@ -239,7 +239,10 @@ def add_owner(site_url: str, email: str) -> dict:
     if not target:
         raise GSCError(f"no verified web resource found for {site_url!r}; run verify_site first")
     owners = list({*(target.get("owners") or []), email})
-    rid = quote(target["id"], safe="")
+    # webResource.id already arrives percent-encoded from Google (e.g.
+    # "https%3A%2F%2Fexample.com%2F"). Encoding it again turns %3A into %253A
+    # and the PUT 400s with "site ... of type SITE is invalid".
+    rid = target["id"]
     res = _g("PUT", f"{SV}/webResource/{rid}", json_body={"id": target["id"], "site": target["site"], "owners": owners})
     return {"site": site_url, "owners": res.get("owners", owners)}
 
